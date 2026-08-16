@@ -225,10 +225,12 @@ START_STATES = [
 ]
 
 
-def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True):
+def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True, allow_train_seeds=False):
     """검증용 날씨/출발상태에서 정책을 채점한다.
 
     **탐색에 쓴 날씨(WEATHER_SEEDS_TRAIN)를 여기에 넣지 말 것.** 자기 채점이 된다.
+    allow_train_seeds=True 는 기준선 신뢰성 진단 목적 외 사용 금지.
+    이걸 켜고 나온 숫자는 기준선이 아니다.
 
     완주 여부만 보지 않는다. 완주만 하고 느리면 의미가 없고, 완주해도
     SOC 여유가 없었으면 운이 좋았던 것이므로 셋을 같이 본다.
@@ -242,7 +244,7 @@ def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True
     seeds = list(WEATHER_SEEDS_VALID if seeds is None else seeds)
     start_states = list(START_STATES if start_states is None else start_states)
     overlap = set(seeds) & set(WEATHER_SEEDS_TRAIN)
-    if overlap:
+    if overlap and not allow_train_seeds:
         raise ValueError(f"검증 시드에 탐색용 시드가 섞였습니다(자기 채점): {sorted(overlap)}")
 
     race = context["race"]

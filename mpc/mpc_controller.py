@@ -81,6 +81,9 @@ def mpc_speed(step, params, const):
 
     # SOC 하한선 최소 속도 고정 로직
     if step["soc"] <= params.get("soc_cutoff", 0.15):
+        debug_counts = params.get("__debug_counts")
+        if debug_counts is not None:
+            debug_counts["soc_cutoff_hits"] = debug_counts.get("soc_cutoff_hits", 0) + 1
         v = params.get("v_min", 45)
 
     # 6. 만약 다음 CS에 적절하게 도착을 못 한다면? (SOC 보존 구간에서는 개입 안 함)

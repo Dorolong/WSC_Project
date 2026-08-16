@@ -644,7 +644,7 @@ def run_simulation(params, route, env_data, dist_vals, nearest_map, rad_max, lig
         prev_a = step["a"]
 
         if soc < simpara.soc_hard_stop:
-            termination_reason = "諛고꽣由?SOC ?섑븳 ?꾨떖"
+            termination_reason = "배터리 SOC 하한 도달"
             break
 
         cs_stop_result = control_stop_handler(step, total_s, drive_time_s, Accum_s, soc, visited_cs, last_cs_dist, last_cs_time, nearest_diff, env_data, const)

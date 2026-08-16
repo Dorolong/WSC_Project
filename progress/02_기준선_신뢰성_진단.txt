@@ -1,0 +1,102 @@
+# 02. 기준선 신뢰성 진단
+
+## 배경
+
+- 지시서: `instructions/01_기준선_신뢰성_검증.md`
+- 목적: 검증 시드 완주율 0%가 실제 정책 문제인지, 측정/문자열/샘플링 문제인지 진단한다.
+- 범위: 물리 로직과 LV1~LV8 제어 로직은 수정하지 않는다. 예외는 지시서 3-1의 종료 사유 문자열 인코딩 수정과, 지시서 3-5의 SOC cutoff 진입 횟수 계측용 카운터뿐이다.
+
+## 수행한 변경
+
+1. `Functions/Vehicle_Function.py`
+   - SOC hard stop 종료 사유의 깨진 문자열을 `"배터리 SOC 하한 도달"`로 교체했다.
+
+2. `scripts/main.py`
+   - `evaluate_policy(..., allow_train_seeds=False)` 인자를 추가했다.
+   - 기본값은 기존처럼 탐색 시드가 섞이면 예외를 유지한다.
+   - `allow_train_seeds=True`는 기준선 신뢰성 진단 전용이라는 docstring 경고를 추가했다.
+
+3. `mpc/mpc_controller.py`
+   - `params["__debug_counts"]`가 전달된 경우에만 SOC cutoff 최소속도 분기 진입 횟수를 센다.
+   - 기본 실행에서는 해당 키가 없으므로 속도 결정 로직과 LV 제어 판단은 바뀌지 않는다.
+
+4. `scripts/diagnose_baseline.py`
+   - 지시서 3-3~3-5를 수행하기 위한 진단 스크립트를 추가했다.
+   - `--scan-encoding` 모드, 탐색 시드 1~5 x 3출발상태 진단, 기존 baseline 재사용, worst/best trace 저장, SOC cutoff hit 집계를 구현했다.
+   - 스크립트 내부의 한글 키/라벨은 파일 인코딩 오염을 피하려고 유니코드 이스케이프 중심으로 작성했다.
+
+5. `outputs/reports/diagnose.log`
+   - 지시서의 긴 진단 명령을 실행하려 했으나 현재 Windows 환경에 `python` 실행기가 없어 실패한 실제 로그를 저장했다.
+
+## 실제 검증 결과
+
+### V-1. 인코딩 스캔
+
+- 실행 명령: `python scripts\diagnose_baseline.py --scan-encoding`
+- 결과: 실행 못 함.
+- 실패 원인: 현재 PC에서 `python` 명령이 존재하지 않는다.
+- 실제 메시지: `'python' 용어가 cmdlet, 함수, 스크립트 파일 또는 실행할 수 있는 프로그램 이름으로 인식되지 않습니다.`
+
+### V-2. CAN 디코더 검증
+
+- 실행 명령: `python scripts\verify_can_decode.py`
+- 결과: 실행 못 함.
+- 실패 원인: 현재 PC에서 `python` 명령이 존재하지 않는다.
+- 따라서 기대값 87.74% 일치 여부는 이번 세션에서 재확인하지 못했다.
+
+### V-3. 기준선 진단 긴 실행
+
+- 실행 명령: `python scripts\diagnose_baseline.py 2>&1 | Tee-Object outputs\reports\diagnose.log`
+- 결과: 실행 못 함.
+- 실패 원인: 현재 PC에서 `python` 명령이 존재하지 않는다.
+- `.\.venv\Scripts\python.exe --version`도 `No Python at '"C:\Users\DongHo\AppData\Local\Programs\Python\Python312\python.exe'`로 실패했다.
+- `py -0p`는 `No installed Pythons found!`를 반환했다.
+
+## 기존 기준선 파일에서 확인한 숫자
+
+아래 숫자는 새로 실행한 결과가 아니라, `outputs/reports/baseline.json`에 이미 들어 있던 수치다.
+
+- 검증 실행 수: 30개
+- 완주율: 0/30 = 0.0%
+- 평균 도달률: 0.6422908784420543
+- 최소 도달률: 0.15341354581437278
+- 최대 도달률: 0.9396820660455791
+- 최악 케이스: seed 102, 2시간 지연, 도달률 0.15341354581437278, 최저 SOC 0.10023153420605904
+- 최고 케이스: seed 106, 정상, 도달률 0.9396820660455791, 최저 SOC 0.21940882419392777
+- 참고: 지시서에는 `seed 103 계열, 0.94`라고 되어 있으나 현재 baseline 파일의 실제 최대값은 `seed 106 / 정상 / 0.9396820660455791`이다. seed 103 계열도 높은 편이지만 최대값은 아니다.
+
+## 확인한 상수
+
+- `Configs/Vehicle_Params.py`: `simpara.soc_hard_stop = 0.10`
+- `mpc/mpc_controller.py`: `mpc_default_params["soc_cutoff"] = 0.108`
+
+## 발견했지만 안 고친 것
+
+1. 현재 로컬 Python 실행 환경이 없다.
+   - `python` 명령 없음.
+   - `.venv`는 존재하지만 이전 Python 3.12 설치 경로를 가리키는 깨진 venv다.
+   - 이 상태에서는 지시서 5장의 검증을 수행할 수 없다.
+
+2. `outputs/reports/baseline.json`은 현재 커밋된 파일 자체가 깨진 인코딩/깨진 JSON 형태로 보인다.
+   - PowerShell `ConvertFrom-Json`이 실패했다.
+   - 지시서는 이 파일 재사용을 전제로 하지만, 현재 파일은 파서가 그대로 읽을 수 없는 상태다.
+   - 지시 범위 밖이므로 수정하지 않았다.
+
+3. `backup_trial260806:outputs/optuna_study.db` blob은 존재한다.
+   - 하지만 현재 PC에 Python/Optuna/sqlite3 실행 환경이 없어 best params를 추출하지 못했다.
+   - 따라서 `mpc_tuned_params`는 추가하지 않았다.
+
+4. SOC cutoff 방어 분기 실제 진입 횟수는 아직 숫자로 확인하지 못했다.
+   - 계측 코드는 들어갔지만, 진단 스크립트를 실행하지 못했기 때문이다.
+
+## 상태와 다음 절차
+
+이번 커밋은 진단 스크립트와 최소 계측 준비까지만 완료한 상태다. 숫자 확정은 아직 아니다.
+
+다음에는 Python 3.12 이상 실행 환경을 복구한 뒤 아래 순서로 다시 실행한다.
+
+1. `python scripts\diagnose_baseline.py --scan-encoding`
+2. `python scripts\verify_can_decode.py`
+3. `python scripts\diagnose_baseline.py 2>&1 | Tee-Object outputs\reports\diagnose.log`
+
+그 다음 `outputs/reports/diagnose_baseline.json`, `trace_worst.csv`, `trace_best.csv`를 기준으로 지시서 6장의 질문에 숫자로 확정 답변한다.
