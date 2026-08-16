@@ -255,8 +255,10 @@ def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True
             cfg = copy.deepcopy(context["cfg"])
             cfg.simpara.soc = st["soc"]
             cfg.simpara.Accum_s = cfg.simpara.Accum_s + st["delay_h"] * 3600.0
+            debug_counts = {}
             df, reason = run_simulation(
-                {**mpc_default_params, **params}, context["route_np"], env_dict_k,
+                {**mpc_default_params, **params, "__debug_counts": debug_counts},
+                context["route_np"], env_dict_k,
                 context["dist_vals"], context["nearest_map"], context["rad_max"],
                 context["light_dists"], context["light_types"],
                 context["speed_limit_dists"], context["speed_limit_vals"],
@@ -269,6 +271,7 @@ def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True
                 "최저SOC": float(df["soc"].min()),
                 "도달률": float(df["dist"].max() / race.total_distance),
                 "종료사유": reason,
+                "soc_cutoff_hits": int(debug_counts.get("soc_cutoff_hits", 0)),
             })
             if verbose:
                 r = runs[-1]

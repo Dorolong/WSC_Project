@@ -23,6 +23,24 @@ mpc_default_params = {
     "alpha":                0.3,    # 속도 변화 댐핑계수
 }
 
+# Tuned candidate copied from backup_trial260806:outputs/optuna_study.db.
+# study=WSC_MPC_Opt, trials=5, best_value=-1.0602139293150241,
+# train_seeds=scripts.main.WEATHER_SEEDS_TRAIN (1..5).
+mpc_tuned_params = {
+    "v_min": 49,
+    "v_soc_high": 87,
+    "soc_ramp_high": 0.9312233657774807,
+    "soc_ramp_low": 0.3447552210771602,
+    "slope_k": 112,
+    "radi_para": 16,
+    "radi_risk": 0.13104670050913514,
+    "energy_v": 2.6456187492786065,
+    "winddir_para": 7,
+    "margin_total": 0.35131680439662905,
+    "margin_next_cs": 0.47117051308551805,
+    "soc_cutoff": 0.19653582799077843,
+}
+
 # 속도 제한 데이터
 
 

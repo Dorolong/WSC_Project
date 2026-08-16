@@ -32,6 +32,7 @@ TRACE_WORST = REPORT_DIR / "trace_worst.csv"
 TRACE_BEST = REPORT_DIR / "trace_best.csv"
 
 K_FINISHED = "\uc644\uc8fc"
+K_FINISH_RATE = "\uc644\uc8fc\uc728"
 K_REACH = "\ub3c4\ub2ec\ub960"
 K_AVG_SPEED = "\ud3c9\uade0\uc18d\ub3c4"
 K_MIN_SOC = "\ucd5c\uc800SOC"
@@ -56,6 +57,21 @@ DIAG_START_STATES = [
     {"name": "SOC 70%", "soc": 0.70, "delay_h": 0.0},
     {"name": START_DELAYED, "soc": 1.00, "delay_h": 2.0},
 ]
+
+
+class Tee:
+    def __init__(self, *streams):
+        self.streams = streams
+
+    def write(self, data):
+        for stream in self.streams:
+            stream.write(data)
+        self.flush()
+        return len(data)
+
+    def flush(self):
+        for stream in self.streams:
+            stream.flush()
 
 
 def say(*args):
@@ -90,7 +106,7 @@ def summarize_runs(runs):
     socs = [r[K_MIN_SOC] for r in finished]
     return {
         "runs": runs,
-        K_FINISHED: len(finished) / len(runs) if runs else 0.0,
+        K_FINISH_RATE: len(finished) / len(runs) if runs else 0.0,
         K_AVG_SPEED: {
             U_AVG: sum(speeds) / len(speeds),
             U_MIN: min(speeds),
@@ -113,7 +129,7 @@ def compact_summary(result):
     if not result:
         return None
     return {
-        K_FINISHED: result[K_FINISHED],
+        K_FINISH_RATE: result[K_FINISH_RATE],
         K_AVG_SPEED: result[K_AVG_SPEED],
         K_MIN_SOC: result[K_MIN_SOC],
         K_REACH: result[K_REACH],
@@ -188,12 +204,13 @@ def print_policy_table(results):
             if cell and cell.get("result"):
                 result = cell["result"]
                 say(
-                    f"{seed_name:<12}{policy_name:<12}{result[K_FINISHED]*100:>8.1f}%"
+                    f"{seed_name:<12}{policy_name:<12}{result[K_FINISH_RATE]*100:>8.1f}%"
                     f"{result[K_REACH][U_AVG]:>12.3f}"
                     f"{result[K_REACH][U_MIN]:>12.3f}{'':>22}"
                 )
             else:
-                reason = cell.get("reason") if cell else "not run"
+                reason = cell.get("reason") if cell else None
+                reason = reason or "not run"
                 say(f"{seed_name:<12}{policy_name:<12}{'-':>9}{'-':>12}{'-':>12}{reason:>22}")
 
 
@@ -205,6 +222,11 @@ def main() -> int:
         return scan_encoding()
 
     REPORT_DIR.mkdir(parents=True, exist_ok=True)
+    log_handle = io.open(REPORT_DIR / "diagnose.log", "w", encoding="utf-8", newline="\n")
+    original_stdout = sys.stdout
+    original_stderr = sys.stderr
+    sys.stdout = Tee(original_stdout, log_handle)
+    sys.stderr = Tee(original_stderr, log_handle)
     t0 = time.time()
     objective, context = build_objective()
     del objective
@@ -271,13 +293,10 @@ def main() -> int:
     say(f"  worst -> {TRACE_WORST} cutoff_dist={worst_trace['cutoff_cross_dist_m']}")
     say(f"  best  -> {TRACE_BEST} cutoff_dist={best_trace['cutoff_cross_dist_m']}")
 
-    all_debug_counts = {}
-    for row in baseline_runs:
-        start = next(s for s in DIAG_START_STATES if s["name"] == row[K_START])
-        key = f"{row['seed']}:{row[K_START]}"
-        debug_counts = {}
-        run_one(mpc_default_params, context, row["seed"], start, debug_counts)
-        all_debug_counts[key] = int(debug_counts.get("soc_cutoff_hits", 0))
+    train_debug_counts = {
+        f"{row['seed']}:{row[K_START]}": int(row.get("soc_cutoff_hits", 0))
+        for row in train_default["runs"]
+    }
 
     payload = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
@@ -302,16 +321,25 @@ def main() -> int:
             "worst": worst_trace,
             "best": best_trace,
         },
-        "soc_cutoff_hits_by_baseline_run": all_debug_counts,
-        "soc_cutoff_hits_total": sum(all_debug_counts.values()),
+        "soc_cutoff_hits_by_train_seed_run": train_debug_counts,
+        "soc_cutoff_hits_train_total": sum(train_debug_counts.values()),
+        "soc_cutoff_hits_trace": {
+            "worst": worst_trace["soc_cutoff_hits"],
+            "best": best_trace["soc_cutoff_hits"],
+        },
         "elapsed_seconds": round(time.time() - t0, 1),
     }
     io.open(DIAG_PATH, "w", encoding="utf-8").write(json.dumps(payload, ensure_ascii=False, indent=2))
 
     print_policy_table(results)
-    say(f"\nsoc_cutoff_hits_total={payload['soc_cutoff_hits_total']}")
+    say(f"\nsoc_cutoff_hits_train_total={payload['soc_cutoff_hits_train_total']}")
+    say(f"soc_cutoff_hits_trace_worst={worst_trace['soc_cutoff_hits']}")
+    say(f"soc_cutoff_hits_trace_best={best_trace['soc_cutoff_hits']}")
     say(f"elapsed_seconds={payload['elapsed_seconds']}")
     say(f"wrote {DIAG_PATH}")
+    sys.stdout = original_stdout
+    sys.stderr = original_stderr
+    log_handle.close()
     return 0
 
 
