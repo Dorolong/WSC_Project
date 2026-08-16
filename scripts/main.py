@@ -271,8 +271,11 @@ def evaluate_policy(params, context, seeds=None, start_states=None, verbose=True
             if verbose:
                 r = runs[-1]
                 mark = "완주" if finished else f"실패({reason})"
+                # flush 필수: 파일로 리다이렉트하면 블록 버퍼링이 걸려
+                # 몇십 분짜리 배치가 끝날 때까지 진행 상황이 안 보인다.
                 print(f"  seed {seed:>3} · {st['name']:<11} {mark:<22}"
-                      f"평균 {r['평균속도']:5.1f}km/h  최저SOC {r['최저SOC']:.3f}")
+                      f"평균 {r['평균속도']:5.1f}km/h  최저SOC {r['최저SOC']:.3f}",
+                      flush=True)
 
     fin = [r for r in runs if r["완주"]]
     def stat(key, rows):

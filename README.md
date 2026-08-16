@@ -24,6 +24,21 @@ Darwin→Adelaide **3,038km**를 태양광 에너지만으로, **27일 제한시
 
 ---
 
+## 0-1. 작업 방식 — 지시와 수행을 나눈다 (2026-08-16~)
+
+| 주체 | 역할 |
+|------|------|
+| 사용자 | 방향 선택, 결과 승인, 지시서 전달 |
+| **Claude Code** | **지시** — 현황 파악, 작업 설계, `instructions/NN_주제.md` 작성, 결과 검토 |
+| **GPT Codex** | **수행** — 코드 작성·수정, 시뮬레이션 실행, 검증, 문서화, 커밋 |
+
+Claude Code는 저장소를 읽기만 하고 소스 코드를 직접 고치거나 긴 실행을
+돌리지 않는다. 대신 Codex가 그대로 따라 할 수 있는 지시서를 만든다.
+지시서 원본은 `instructions/`에 번호순으로 쌓인다.
+상세 규칙은 `CLAUDE.md`(지시자용)·`AGENTS.md`(수행자용)에 있다.
+
+---
+
 ## 1. 계층 구조 — 아래가 위를 떠받친다
 
 | 층 | 내용 | 상태 |
@@ -462,6 +477,9 @@ DP에는 trial 개념이 없다(한 번 돌면 끝, 항상 같은 답).
   telemetry/  decode.py · signals.py
   specs/      CAN 명세 · 신호정의 · 주기정책 · 샘플로그
   prototype/  toy_dp.py · toy_dp_weather.py   ← DP 개념 데모, 바로 실행 가능
+  instructions/ NN_주제.md   ← Claude Code가 쓰고 Codex가 수행하는 지시서
+  progress/     NN_주제.txt  ← 완료된 작업 기록 · 최신 번호가 백로그
+  outputs/reports/            ← 실행 결과(baseline.json 등)
 ```
 
 **실행 확인**
