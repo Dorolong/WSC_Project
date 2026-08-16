@@ -57,7 +57,17 @@ def build_objective():
     # 들고 있어야 하는 objective()에서 특히 부담이 커요(1GB 메모리 서버 대응).
     # 이 리스트를 바꿔야 할 일이 생기면(Vehicle_Function.py에서 새 필드를
     # 쓰게 되면) 여기도 같이 추가해줘야 해요.
-    ENV_NEEDED_COLS = ["shortwave_radiation", "shortwave_radiation_std", "wind_speed_10m", "wind_speed_10m_std", "wind_direction_10m"]
+    #
+    # temperature_2m 은 2026-08-06 에 되살렸습니다. 열 모델
+    #   dT/dt = (P_loss - hA(T - T_amb)) / mc
+    # 의 T_amb(외기온도)로 쓰입니다. 아직 물리엔진이 안 쓰지만, 여기서
+    # 빠져 있으면 열 항을 붙이는 순간 조용히 KeyError 가 나거나 더 나쁘게는
+    # 상수 외기온도로 대충 돌아가게 됩니다.
+    ENV_NEEDED_COLS = [
+        "shortwave_radiation", "shortwave_radiation_std",
+        "wind_speed_10m", "wind_speed_10m_std", "wind_direction_10m",
+        "temperature_2m",
+    ]
     env_data = env_data[ENV_NEEDED_COLS]
 
     # 거리 10km 격자 전처리
